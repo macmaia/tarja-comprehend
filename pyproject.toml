@@ -1,0 +1,73 @@
+# pyproject.toml
+# Build (hatch), tests (pytest) and lint (ruff) for tarja-comprehend.
+
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tarja-comprehend"
+dynamic = ["version"]
+description = "Amazon Comprehend-compatible PII detection for Brazilian IDs in Portuguese text (CPF, CNPJ incl. alphanumeric, and more), powered by tarja."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Maria Alice Maia", email = "tarja@micah6ai.com" }]  # https://github.com/macmaia
+keywords = ["aws", "amazon-comprehend", "comprehend", "pii", "pii-detection", "dlp", "redaction", "lgpd",
+            "brazil", "portuguese", "cpf", "cnpj", "bedrock"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Natural Language :: English",
+  "Natural Language :: Portuguese (Brazilian)",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: Text Processing :: Linguistic",
+  "Typing :: Typed",
+]
+# Same floor and ceiling as tarja-presidio, same reason: every tarja before 0.12 is yanked, and 1.0 changes
+# the API on purpose. boto3 is NOT a dependency. The package never opens a network connection by itself,
+# it only talks to Comprehend through a client you hand it.
+dependencies = ["tarja>=0.12,<1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "boto3>=1.34"]  # boto3 only for the Stubber tests
+
+[project.urls]
+Homepage = "https://github.com/macmaia/tarja-comprehend"
+Source = "https://github.com/macmaia/tarja-comprehend"
+Issues = "https://github.com/macmaia/tarja-comprehend/issues"
+Changelog = "https://github.com/macmaia/tarja-comprehend/blob/main/CHANGELOG.md"
+"tarja (core)" = "https://github.com/macmaia/tarja"
+
+[tool.hatch.version]
+path = "src/tarja_comprehend/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tarja_comprehend"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+# Same rules as the tarja repo, so both read the same.
+[tool.ruff]
+line-length = 125
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "A", "N", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["tarja_comprehend"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = false

@@ -1,0 +1,17 @@
+# python stuff
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+# tests and lint caches
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# macOS
+.DS_Store
+# local to-do list, never pushed
+PENDING.md

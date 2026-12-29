@@ -1,0 +1,81 @@
+# .github/workflows/release.yml
+# EN: publishes tarja-comprehend to PyPI when a tag like v0.1.0 is pushed, via trusted publishing (no token).
+# PT: sobe pro PyPI qdo empurrar tag v0.1.0 etc. Sem token, é trusted publishing.
+#
+# EN: one-off setup (manual): PyPI > Your account > Publishing > Add a new pending publisher, with
+#     project tarja-comprehend, owner macmaia, repo tarja-comprehend, workflow release.yml, environment pypi
+# PT: fazer 1 vez na mão no PyPI (pending publisher), mesmos campos
+
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      # EN: refuse to publish unless the latest ci run on main succeeded (same idea as the audit gate in tarja).
+      # PT: se o ci da main não tá verde, não publica.
+      - name: ci gate / portao do ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$(( SECONDS + 900 ))
+          while :; do
+            gh run list -R ${{ github.repository }} --workflow=ci.yml --branch main --limit 1 \
+              --json databaseId,status,conclusion,headSha > ci.json
+            ID=$(jq -r '.[0].databaseId // ""' ci.json)
+            STATUS=$(jq -r '.[0].status // ""' ci.json)
+            CONCL=$(jq -r '.[0].conclusion // ""' ci.json)
+            SHA=$(jq -r '.[0].headSha // ""' ci.json)
+            echo "ci run=${ID:-<none>} status=${STATUS:-<none>} conclusion=${CONCL:-<none>} commit=${SHA:-<none>}"
+            if [ -z "$ID" ]; then echo "no ci run on main, refusing to publish"; exit 1; fi
+            if [ "$STATUS" = "completed" ]; then break; fi
+            if [ "$SECONDS" -ge "$deadline" ]; then echo "ci still $STATUS after 15 min, refusing"; exit 1; fi
+            echo "ci is $STATUS, waiting 30s"; sleep 30
+          done
+          echo "this tag = ${{ github.sha }}"
+          if [ "$CONCL" != "success" ]; then echo "latest ci on main concluded $CONCL, refusing"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - run: pip install build
+      - run: python -m build --outdir dist/
+      # EN: tag v0.1.0 must match __version__ 0.1.0 / PT: a tag tem q bater c/ o __version__
+      - name: check version / confere versao
+        run: |
+          pip install dist/*.whl
+          PKG=$(python -c "import tarja_comprehend; print(tarja_comprehend.__version__)")
+          TAG=${GITHUB_REF_NAME#v}
+          echo "package=$PKG tag=$TAG"
+          test "$PKG" = "$TAG"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/tarja-comprehend/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
+        with:
+          skip-existing: true
